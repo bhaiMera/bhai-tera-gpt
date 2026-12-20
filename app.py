@@ -6,16 +6,17 @@ import google.generativeai as genai
 app = Flask(__name__)
 
 genai.configure(api_key=os.environ.get("GEMINI_API_KEY"))
-model = genai.GenerativeModel("gemini 1.5flash")
+model = genai.GenerativeModel("gemini-1.5-flash")
 
 PAGE_ACCESS_TOKEN = os.environ.get("PAGE_ACCESS_TOKEN")
 VERIFY_TOKEN = os.environ.get("VERIFY_TOKEN")
 
+
 @app.route('/webhook', methods=['GET', 'POST'])
 def webhook():
     if request.method == 'GET':
-        token = request.args.get('hub.verify_token')
-        challenge = request.args.get('hub.challenge')
+        token = request.args.get("hub.verify_token")
+        challenge = request.args.get("hub.challenge")
         if token == VERIFY_TOKEN:
             return challenge
         return 'Verification failed', 403
@@ -28,14 +29,19 @@ def webhook():
                     sender_id = messaging['sender']['id']
                     if 'message' in messaging and 'text' in messaging['message']:
                         text = messaging['message']['text']
-                        response = model.generate_content(text)
+                        try:
+                            response = model.generate_content(str(text))
+                            reply_text = response.text if response and response.text else "No response"
+                        except Exception as e:
+                            reply_text = "Error generating response"
                         
                         url = f"https://graph.facebook.com/v21.0/me/messages?access_token={PAGE_ACCESS_TOKEN}"
                         payload = {
                             "recipient": {"id": sender_id},
-                            "message": {"text": response.text}
+                            "message": {"text": reply_text}
                         }
                         requests.post(url, json=payload)
+
         return 'ok', 200
 
 @app.route('/')
